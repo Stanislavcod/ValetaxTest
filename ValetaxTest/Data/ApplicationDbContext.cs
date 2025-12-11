@@ -18,7 +18,7 @@ namespace ValetaxTest.Data
                 .HasOne(n => n.Parent)
                 .WithMany(p => p.Children)
                 .HasForeignKey(p => p.ParentId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<TreeNode>()
                 .HasOne(n => n.Tree)

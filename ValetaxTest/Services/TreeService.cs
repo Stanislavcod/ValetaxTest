@@ -1,61 +1,58 @@
 using Microsoft.EntityFrameworkCore;
 using ValetaxTest.Abstractions.Repositories;
-using ValetaxTest.Abstractions.Specifications;
 using ValetaxTest.Exceptions;
+using ValetaxTest.Infrastructure.Specifications;
 using ValetaxTest.Models;
 using ValetaxTest.Models.Dtos;
+using ValetaxTest.Services.Contracts;
 
 namespace ValetaxTest.Services;
 
-public class TreeService
+public class TreeService : ITreeService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IRepository<Tree> _treeRepository;
+    private readonly IRepository<TreeNode> _treeNodeRepository;
 
-    public TreeService(IUnitOfWork unitOfWork)
+    public TreeService(IUnitOfWork unitOfWork, IRepository<Tree> treeRepository, IRepository<TreeNode> treeNodeRepository)
     {
         _unitOfWork = unitOfWork;
+        _treeRepository = treeRepository;
+        _treeNodeRepository = treeNodeRepository;
     }
 
     public async Task<MNode> GetTreeAsync(string treeName, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(treeName))
-        {
             throw new SecureException("Tree name is required.");
-        }
 
-        var treeRepo = _unitOfWork.Repository<Tree>();
-        var nodeRepo = _unitOfWork.Repository<TreeNode>();
-
-        var tree = await treeRepo.FirstOrDefaultAsync(new TreeSpec<Tree>(t => t.Name == treeName));
+        var tree = await _treeRepository.GetAsync(new TreeSpec<Tree>(t => t.Name == treeName));
         if (tree is null)
         {
             tree = new Tree { Name = treeName };
-            await treeRepo.AddAsync(tree);
+            await _treeRepository.AddAsync(tree);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        var nodes = await nodeRepo.ListAsync(new TreeSpec<TreeNode>(n => n.TreeId == tree.Id));
+        var nodes = await _treeNodeRepository.ListAsync(new TreeSpec<TreeNode>(n => n.TreeId == tree.Id));
         var dto = BuildTreeDto(tree, nodes);
         return dto;
     }
 
-    public async Task<MTreeNode> CreateNodeByTreeNameAsync(string treeName, long? parentNodeId, string nodeName, CancellationToken cancellationToken)
+    public async Task CreateNodeByTreeNameAsync(string treeName, long? parentNodeId, string nodeName, CancellationToken cancellationToken)
     {
         var tree = await GetOrCreateTreeByNameAsync(treeName, cancellationToken);
         TreeNode? parent = null;
         if (parentNodeId.HasValue)
         {
-            parent = await _unitOfWork.Repository<TreeNode>().GetByIdAsync((int)parentNodeId.Value)
+            parent = await _treeNodeRepository.GetAsync((int)parentNodeId.Value)
                      ?? throw new SecureException($"Parent node {parentNodeId.Value} not found");
 
             if (parent.TreeId != tree.Id)
-            {
                 throw new SecureException("Parent node belongs to another tree");
-            }
         }
 
-        await EnsureUniqueSiblingName(_unitOfWork.Repository<TreeNode>(), tree.Id, parentNodeId.HasValue ? (int?)parentNodeId.Value : null, nodeName, cancellationToken);
-
+        await EnsureUniqueSiblingName(_treeNodeRepository, tree.Id, parentNodeId.HasValue ? (int?)parentNodeId.Value : null, nodeName, cancellationToken);
 
         var node = new TreeNode
         {
@@ -64,59 +61,40 @@ public class TreeService
             ParentId = parent?.Id,
         };
 
-        await _unitOfWork.Repository<TreeNode>().AddAsync(node);
+        await _treeNodeRepository.AddAsync(node);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var allNodes = await _unitOfWork.Repository<TreeNode>()
-         .ListAsync(new TreeSpec<TreeNode>(n => n.TreeId == tree.Id));
-
-        return BuildNodeDto(node.Id, allNodes);
     }
 
-    public async Task<MTreeNode> UpdateNodeAsync(int id, string name, CancellationToken cancellationToken)
+    public async Task UpdateNodeAsync(int id, string name, CancellationToken cancellationToken)
     {
-        var repo = _unitOfWork.Repository<TreeNode>();
-        var node = await repo.GetByIdAsync(id) ?? throw new SecureException($"Node {id} not found");
+        var node = await _treeNodeRepository.GetAsync(id) ?? throw new SecureException($"Node {id} not found");
 
         if (!string.IsNullOrWhiteSpace(name))
         {
-            await EnsureUniqueSiblingName(repo, node.TreeId, node.ParentId, name, cancellationToken, excludeNodeId: id);
+            await EnsureUniqueSiblingName(_treeNodeRepository, node.TreeId, node.ParentId, name, cancellationToken, excludeNodeId: id);
             node.Name = name;
         }
 
-        repo.Update(node);
+        _treeNodeRepository.Update(node);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var allNodes = await repo.ListAsync(new TreeSpec<TreeNode>(n => n.TreeId == node.TreeId));
-        return BuildNodeDto(node.Id, allNodes);
     }
 
     public async Task DeleteNodeAsync(int id, CancellationToken cancellationToken)
     {
-        var nodeRepo = _unitOfWork.Repository<TreeNode>();
-        var node = await nodeRepo.GetByIdAsync(id) ?? throw new SecureException($"Node {id} not found");
+        var node = await _treeNodeRepository.GetAsync(id) ?? throw new SecureException($"Node {id} not found");
 
-        var hasChildren = await nodeRepo.Query()
-        .AnyAsync(n => n.ParentId == node.Id, cancellationToken);
-
-        if (hasChildren)
-            throw new SecureException("You have to delete all children nodes first");
-
-        nodeRepo.Remove(node);
+        _treeNodeRepository.Remove(node);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<Tree> GetOrCreateTreeByNameAsync(string treeName, CancellationToken cancellationToken)
     {
-        var treeRepo = _unitOfWork.Repository<Tree>();
-        var existing = await treeRepo.FirstOrDefaultAsync(new TreeSpec<Tree>(t => t.Name == treeName));
+        var existing = await _treeRepository.GetAsync(new TreeSpec<Tree>(t => t.Name == treeName));
         if (existing != null)
-        {
             return existing;
-        }
 
         var tree = new Tree { Name = treeName };
-        await treeRepo.AddAsync(tree);
+        await _treeRepository.AddAsync(tree);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return tree;
     }
@@ -131,17 +109,6 @@ public class TreeService
         return new MNode(tree.Id, tree.Name, BuildChildren(null));
     }
 
-    private static MTreeNode BuildNodeDto(int rootId, IReadOnlyList<TreeNode> nodes)
-    {
-        var lookup = nodes.ToLookup(n => n.ParentId);
-
-        List<MTreeNode> BuildChildren(int? parentId) =>
-            lookup[parentId].Select(child => BuildNodeDto(child.Id, nodes)).ToList();
-
-        var rootNode = nodes.First(n => n.Id == rootId);
-        return new MTreeNode(rootNode.Id, rootNode.Name, rootNode.ParentId, BuildChildren(rootId));
-    }
-
     private static async Task EnsureUniqueSiblingName(
         IRepository<TreeNode> repo,
         int treeId,
@@ -150,8 +117,6 @@ public class TreeService
         CancellationToken ct,
         int? excludeNodeId = null)
     {
-        var spec = new TreeSpec<TreeNode>(n => n.TreeId == treeId);
-        var nodes = await repo.ListAsync(spec);
         var conflict = await repo.Query()
             .Where(n => n.TreeId == treeId)
             .Where(n => n.ParentId == parentId)

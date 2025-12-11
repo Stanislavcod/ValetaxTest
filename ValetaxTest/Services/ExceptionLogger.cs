@@ -1,4 +1,4 @@
-﻿using ValetaxTest.Data;
+﻿using ValetaxTest.Abstractions.Repositories;
 using ValetaxTest.Models;
 using ValetaxTest.Services.Contracts;
 
@@ -6,17 +6,19 @@ namespace ValetaxTest.Services
 {
     public class ExceptionLogger : IExceptionLogger
     {
-        private readonly ApplicationDbContext _db;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IRepository<ExceptionLog> _exceptionRepository;
 
-        public ExceptionLogger(ApplicationDbContext db)
+        public ExceptionLogger(IUnitOfWork unitOfWork, IRepository<ExceptionLog> exceptionRepository)
         {
-            _db = db;
+            _unitOfWork = unitOfWork;
+            _exceptionRepository = exceptionRepository;
         }
 
         public async Task LogAsync(ExceptionLog log)
         {
-            _db.ExceptionLogs.Add(log);
-            await _db.SaveChangesAsync();
+            await _exceptionRepository.AddAsync(log);
+            await _unitOfWork.SaveChangesAsync();
         }
     }
 }

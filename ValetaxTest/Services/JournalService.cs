@@ -3,16 +3,19 @@ using ValetaxTest.Abstractions.Repositories;
 using ValetaxTest.Exceptions;
 using ValetaxTest.Models;
 using ValetaxTest.Models.Dtos;
+using ValetaxTest.Services.Contracts;
 
 namespace ValetaxTest.Services;
 
-public class JournalService
+public class JournalService : IJournalService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IRepository<ExceptionLog> _exceptionRepository;
 
-    public JournalService(IUnitOfWork unitOfWork)
+    public JournalService(IUnitOfWork unitOfWork, IRepository<ExceptionLog> exceptionRepository)
     {
         _unitOfWork = unitOfWork;
+        _exceptionRepository = exceptionRepository;
     }
 
     public async Task<MRange<MJournalInfo>> GetRangeAsync(int skip, int take, JournalFilter? filter, CancellationToken ct)
@@ -22,8 +25,7 @@ public class JournalService
         if (skip < 0)
             throw new SecureException("skip must be non-negative");
 
-        var repo = _unitOfWork.Repository<ExceptionLog>();
-        var query = repo.Query();
+        var query = _exceptionRepository.Query();
 
         if (filter?.From is not null)
             query = query.Where(e => e.Timestamp >= filter.From.Value);
@@ -56,19 +58,26 @@ public class JournalService
 
     public async Task<MJournal> GetSingleAsync(long id, CancellationToken ct)
     {
-        var repo = _unitOfWork.Repository<ExceptionLog>();
-
-        var log = await repo.Query()
+        var log = await _exceptionRepository.Query()
             .FirstOrDefaultAsync(e => e.Id == id, ct);
 
         if (log is null)
             throw new SecureException($"Journal entry {id} not found");
 
+        var info = $@"Type: {log.Type}
+            Message: {log.Message}
+            Timestamp: {log.Timestamp:yyyy-MM-dd HH:mm:ss.fff} UTC
+            Event ID: {log.EventId}
+            Query Parameters: {log.QueryParameters ?? "N/A"}
+            Body: {log.Body ?? "N/A"}
+            Stack Trace:
+            {log.StackTrace}";
+
         return new MJournal(
             Id: log.Id,
             EventId: log.EventId.ToString(),
             CreatedAt: log.Timestamp,
-            Text: log.Message
+            Info: info
         );
     }
 }
