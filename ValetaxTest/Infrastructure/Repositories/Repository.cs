@@ -19,7 +19,7 @@ public class Repository<T> : IRepository<T> where T : class
 
     public IQueryable<T> Query() => _dbSet.AsQueryable();
 
-    public async Task<T?> GetByIdAsync(int id)
+    public async Task<T?> GetAsync(int id)
     {
         return await _dbSet.FindAsync(id);
     }
@@ -30,7 +30,7 @@ public class Repository<T> : IRepository<T> where T : class
         return await queryable.ToListAsync();
     }
 
-    public async Task<T?> FirstOrDefaultAsync(ISpecification<T> specification)
+    public async Task<T?> GetAsync(ISpecification<T> specification)
     {
         var queryable = SpecificationEvaluator.GetQuery(_dbSet.AsQueryable(), specification);
         return await queryable.FirstOrDefaultAsync();

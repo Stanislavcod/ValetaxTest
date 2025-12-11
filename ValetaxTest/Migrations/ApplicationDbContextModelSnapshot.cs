@@ -56,7 +56,7 @@ namespace ValetaxTest.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ExceptionLogs");
+                    b.ToTable("ExceptionLogs", (string)null);
                 });
 
             modelBuilder.Entity("ValetaxTest.Models.Tree", b =>
@@ -73,7 +73,7 @@ namespace ValetaxTest.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Trees");
+                    b.ToTable("Trees", (string)null);
                 });
 
             modelBuilder.Entity("ValetaxTest.Models.TreeNode", b =>
@@ -100,7 +100,7 @@ namespace ValetaxTest.Migrations
 
                     b.HasIndex("TreeId");
 
-                    b.ToTable("TreeNodes");
+                    b.ToTable("TreeNodes", (string)null);
                 });
 
             modelBuilder.Entity("ValetaxTest.Models.TreeNode", b =>
@@ -108,7 +108,7 @@ namespace ValetaxTest.Migrations
                     b.HasOne("ValetaxTest.Models.TreeNode", "Parent")
                         .WithMany("Children")
                         .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("ValetaxTest.Models.Tree", "Tree")
                         .WithMany("Nodes")
