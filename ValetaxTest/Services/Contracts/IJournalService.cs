@@ -4,7 +4,7 @@ namespace ValetaxTest.Services.Contracts;
 
 public interface IJournalService
 {
-    Task<MRange<MJournalInfo>> GetRangeAsync(int skip, int take, JournalFilter? filter, CancellationToken ct);
-    Task<MJournal> GetSingleAsync(long id, CancellationToken ct);
+    Task<MRange<MJournalInfo>> GetAsync(int skip, int take, JournalFilter? filter, CancellationToken ct);
+    Task<MJournal> GetAsync(long id, CancellationToken ct);
 }
 

@@ -18,7 +18,7 @@ public class JournalService : IJournalService
         _exceptionRepository = exceptionRepository;
     }
 
-    public async Task<MRange<MJournalInfo>> GetRangeAsync(int skip, int take, JournalFilter? filter, CancellationToken ct)
+    public async Task<MRange<MJournalInfo>> GetAsync(int skip, int take, JournalFilter? filter, CancellationToken ct)
     {
         if (take <= 0)
             throw new SecureException("take must be positive");
@@ -56,7 +56,7 @@ public class JournalService : IJournalService
         return new MRange<MJournalInfo>(skip, totalCount, items);
     }
 
-    public async Task<MJournal> GetSingleAsync(long id, CancellationToken ct)
+    public async Task<MJournal> GetAsync(long id, CancellationToken ct)
     {
         var log = await _exceptionRepository.Query()
             .FirstOrDefaultAsync(e => e.Id == id, ct);

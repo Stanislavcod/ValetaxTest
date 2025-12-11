@@ -8,14 +8,14 @@ public static class TreeEndpoints
     {
         app.MapPost("/api.user.tree.get", async (string treeName, ITreeService service, CancellationToken ct) =>
             {
-                var tree = await service.GetTreeAsync(treeName, ct);
+                var tree = await service.GetAsync(treeName, ct);
                 return Results.Ok(tree);
             })
             .WithTags("user.tree");
 
         app.MapPost("/api.user.tree.node.create", async (string treeName, long? parentNodeId, string nodeName, ITreeService service, CancellationToken ct) =>
             {
-                await service.CreateNodeByTreeNameAsync(treeName, parentNodeId, nodeName, ct);
+                await service.CreateNodeAsync(treeName, parentNodeId, nodeName, ct);
                 return Results.Ok();
             })
             .WithTags("user.tree.node");

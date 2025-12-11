@@ -21,7 +21,7 @@ public class TreeService : ITreeService
         _treeNodeRepository = treeNodeRepository;
     }
 
-    public async Task<MNode> GetTreeAsync(string treeName, CancellationToken cancellationToken)
+    public async Task<MNode> GetAsync(string treeName, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(treeName))
             throw new SecureException("Tree name is required.");
@@ -39,7 +39,7 @@ public class TreeService : ITreeService
         return dto;
     }
 
-    public async Task CreateNodeByTreeNameAsync(string treeName, long? parentNodeId, string nodeName, CancellationToken cancellationToken)
+    public async Task CreateNodeAsync(string treeName, long? parentNodeId, string nodeName, CancellationToken cancellationToken)
     {
         var tree = await GetOrCreateTreeByNameAsync(treeName, cancellationToken);
         TreeNode? parent = null;
